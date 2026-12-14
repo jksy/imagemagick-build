@@ -91,7 +91,7 @@ jobs:
 
       - name: Keep apt-get from hanging on a stalled mirror
         if: ${{ !startsWith(matrix.target.os_tag, 'amzn') }}
-        uses: jksy/apt-install-unstuck@v0.4.0
+        uses: jksy/apt-install-unstuck@v0.4.1
 
       - name: Build and verify ImageMagick
         id: build
@@ -227,7 +227,7 @@ jobs:
           exit "${fail}"
 
       - name: Create Release
-        uses: softprops/action-gh-release@v3.0.5
+        uses: softprops/action-gh-release@v3.0.6
         with:
           tag_name: ${{ github.ref_name }}
           name: ImageMagick ${{ steps.versions.outputs.imagemagick }}
