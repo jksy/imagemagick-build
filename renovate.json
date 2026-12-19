@@ -3,6 +3,7 @@
   "extends": [
     "config:recommended"
   ],
+  "gitIgnoredAuthors": ["github-actions[bot]@users.noreply.github.com"],
   "vulnerabilityAlerts": {
     "enabled": true
   },
