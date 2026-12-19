@@ -1,12 +1,14 @@
 name: Labeler
 
-# pull_request_target so PRs from forks can be labeled too. It runs with
-# a write token in the base repo's context, so this workflow must never
-# check out or run anything from the PR: actions/labeler reads the config
-# from the base branch and the changed file list from the API.
+# Labels PRs by changed paths (.github/labeler.yml).
+#
+# This runs on `pull_request`, not `pull_request_target`: GitHub blocks
+# `pull_request_target` in public repositories by default since 2026-12-02.
+# PRs from forks get a read-only token on `pull_request`, so labeling fails
+# there; label those by hand. The job is skipped for them to keep checks green.
 
 on:
-  pull_request_target:
+  pull_request:
 
 permissions:
   contents: read
@@ -14,6 +16,7 @@ permissions:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
