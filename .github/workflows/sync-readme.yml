@@ -1,64 +1,52 @@
 name: Sync README on libraries.json change
 
-# SECURITY: This workflow uses `pull_request_target`, which runs in the context of
-# the base branch with access to secrets. We therefore execute only trusted code
-# (the script and README from the base ref) and never check out the PR head.
-# We pull only `libraries.json` from the PR via `git fetch` so the PR cannot
-# influence which code runs.
+# Regenerates README.md from the PR's libraries.json and pushes it to the PR
+# branch, so Renovate PRs pass the "Verify README.md is in sync" check.
+#
+# This runs on `pull_request`, not `pull_request_target`: GitHub blocks
+# `pull_request_target` in public repositories by default since 2026-12-02.
+# The job is limited to PRs whose branch lives in this repository (Renovate,
+# the bump bot, maintainers), i.e. people who can already push here, so it can
+# check out and run the PR's own script with GH_PAT. PRs from forks get no
+# secrets on `pull_request` and are skipped. GH_PAT is used instead of
+# GITHUB_TOKEN so that the pushed commit triggers CI again.
 
 on:
-  pull_request_target:
+  pull_request:
     paths:
       - 'libraries.json'
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: sync-readme-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   sync:
     name: Auto-sync README.md to libraries.json
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     steps:
-      - name: Checkout base ref (trusted)
+      - name: Checkout PR branch
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.head_ref }}
           token: ${{ secrets.GH_PAT }}
 
-      - name: Pull libraries.json from PR head
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          git fetch origin "pull/${PR_NUMBER}/head"
-          git checkout FETCH_HEAD -- libraries.json
-
-      - name: Regenerate README from PR's libraries.json
+      - name: Regenerate README from libraries.json
         run: bash scripts/sync-readme.sh
 
       - name: Push README change to PR branch
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
+          # The PR branch may already contain the regenerated README (e.g. the
+          # bumper bot updated it, or this job pushed it on an earlier run).
           if git diff --quiet README.md; then
             echo "README.md is already in sync."
-            exit 0
-          fi
-
-          NEW_README_TMP=$(mktemp)
-          cp README.md "${NEW_README_TMP}"
-
-          git fetch origin "${HEAD_REF}"
-          # -f discards the README.md change made by sync-readme.sh in the
-          # working tree (already saved to NEW_README_TMP above) so the
-          # checkout to the PR head ref does not abort.
-          git checkout -f -B "${HEAD_REF}" "origin/${HEAD_REF}"
-          cp "${NEW_README_TMP}" README.md
-
-          # The PR branch may already contain the regenerated README (e.g. the
-          # bumper bot updated it). In that case there is nothing to commit.
-          if git diff --quiet README.md; then
-            echo "PR branch README.md is already up to date."
             exit 0
           fi
 
