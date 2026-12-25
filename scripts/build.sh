@@ -239,6 +239,19 @@ echo "::group::Building ImageMagick ${IM_VERSION}"
 clone_or_update https://github.com/ImageMagick/ImageMagick.git \
   imagemagick "${IM_VERSION}"
 cd imagemagick
+
+# TODO(imagemagick-7.1.2-39): remove this patch once ImageMagick >= 7.1.2-39 is bundled.
+# The guided filter tests in 7.1.2-38 compare untouched channels through
+# floating-point arithmetic, which reports a false difference when the compiler
+# emits FMA instructions (aarch64, and x86_64 on some distributions). The patch
+# only touches test code, so the installed binaries are unaffected.
+if [ "${IM_VERSION}" = "7.1.2-38" ]; then
+  echo "  Applying ImageMagick 7.1.2-38 guided filter test fix"
+  IM_TEST_PATCH="${REPO_ROOT}/scripts/patches/imagemagick-7.1.2-38-guided-filter-tests.patch"
+  # BUILD_DIR may be reused, in which case the patch is already applied.
+  git apply --reverse --check "${IM_TEST_PATCH}" 2>/dev/null || git apply "${IM_TEST_PATCH}"
+fi
+
 IM_EXTRA_FLAGS=()
 if [ "${DISABLE_OPENMP}" = "1" ]; then
   IM_EXTRA_FLAGS+=(--disable-openmp)
