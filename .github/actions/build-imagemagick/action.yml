@@ -72,6 +72,7 @@ runs:
             libtool \
             pkgconf-pkg-config \
             jq \
+            diffutils \
             ghostscript \
             zlib-devel \
             freetype-devel \
